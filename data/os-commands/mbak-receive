@@ -1,17 +1,36 @@
 #!/bin/sh
-## Write-only backup receive: the forced command for the mbak account. A backup
-## client may post a stream into its slot (the ssh command it asked for) and
-## nothing else — it can neither list, read nor delete backups.
+## Write-only backup receive: the forced command of a client key.
+## Takes: $1 the server the key is bound to, SSH_ORIGINAL_COMMAND the slot
+## <server>/<service>/<name>, the backup on stdin. Gives: that new file under
+## MBAK_HOME. It never lists, reads, replaces or deletes a backup.
 set -e
-slot="${SSH_ORIGINAL_COMMAND:-}"
-[ -n "$slot" ] || { echo "⛔ ERROR: mbak-receive: a backup path is required" >&2 ; exit 1 ; }
-case "/$slot" in
-	*'/../'*|*'/..') echo "⛔ ERROR: mbak-receive: path traversal refused" >&2 ; exit 1 ;;
+PATH=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin ; export PATH
+[ -z "${LC_ALL:-}" ] || { LANG="$LC_ALL" ; export LANG ; unset LC_ALL ; } ; LC_COLLATE=C ; export LC_COLLATE
+umask 077
+
+boundServer="${1:-}"
+slotPath="${SSH_ORIGINAL_COMMAND:-}"
+sizeWanted=
+case "$slotPath" in
+	*' size='*) sizeWanted="${slotPath##* size=}" slotPath="${slotPath% size=*}" ;;
 esac
-target="${MBAK_HOME:-/var/backups/mbak}/$slot"
-mkdir -p "$( dirname "$target" )"
-tmp="$( mktemp "$target.XXXXXX" )"
-trap 'rm -f -- "$tmp"' EXIT
-cat > "$tmp"
-mv -f "$tmp" "$target"
-trap - EXIT
+case "$sizeWanted" in
+	*[!0-9]*) echo "⛔ ERROR: mbak-receive: not a size" >&2 ; exit 1 ;;
+esac
+[ -n "$boundServer" ] || { echo "⛔ ERROR: mbak-receive: this key is bound to no server" >&2 ; exit 1 ; }
+case "$slotPath" in
+	*[!A-Za-z0-9._/-]*|*/*/*/*|.*|*/.*|*/|*//*) echo "⛔ ERROR: mbak-receive: backup path refused" >&2 ; exit 1 ;;
+	"$boundServer"/*/*) ;;
+	*) echo "⛔ ERROR: mbak-receive: expected $boundServer/<service>/<name>" >&2 ; exit 1 ;;
+esac
+
+slotFile="${MBAK_HOME:-/var/backups/mbak}/$slotPath"
+mkdir -p "${slotFile%/*}"
+partFile="$( mktemp "${slotFile%/*}/.incoming.XXXXXX" )"
+trap 'rm -f -- "$partFile"' EXIT
+trap 'exit 1' HUP INT TERM
+cat > "$partFile"
+[ -s "$partFile" ] || { echo "⛔ ERROR: mbak-receive: an empty backup is refused" >&2 ; exit 1 ; }
+[ -z "$sizeWanted" ] || [ "$(( $( wc -c < "$partFile" ) ))" -eq "$sizeWanted" ] || { echo "⛔ ERROR: mbak-receive: the stream is short" >&2 ; exit 1 ; }
+## ln, not mv: it fails where the name is taken
+ln "$partFile" "$slotFile" || { echo "⛔ ERROR: mbak-receive: not stored, a backup is never replaced" >&2 ; exit 1 ; }

@@ -1,16 +1,28 @@
 #!/bin/sh
 ## Retain the newest N backups for a server/service, remove the older ones.
+## Runs as root through sudo. Partial uploads are left alone.
 set -e
-root="${MBAK_HOME:-/var/backups/mbak}"
-server="${1:?server}"
-service="${2:?service}"
-keep="${3:?keep}"
-case "$keep" in
-	*[!0-9]*) echo "⛔ ERROR: mbak-prune: keep must be a non-negative number" >&2 ; exit 1 ;;
+PATH=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin ; export PATH
+[ -z "${LC_ALL:-}" ] || { LANG="$LC_ALL" ; export LANG ; unset LC_ALL ; } ; LC_COLLATE=C ; export LC_COLLATE
+
+sinkRoot="${MBAK_HOME:-/var/backups/mbak}"
+serverName="${1:?server}"
+serviceName="${2:?service}"
+keepCount="${3:?keep}"
+for slotName in "$serverName" "$serviceName" ; do
+	case "$slotName" in
+		*[!A-Za-z0-9._-]*|.*) echo "⛔ ERROR: mbak-prune: not a name: $slotName" >&2 ; exit 1 ;;
+	esac
+done
+case "$keepCount" in
+	''|*[!0-9]*|0[0-9]*) echo "⛔ ERROR: mbak-prune: keep must be a plain number" >&2 ; exit 1 ;;
 esac
-dir="$root/$server/$service"
-[ -d "$dir" ] || { echo "⛔ ERROR: no backups at $dir" >&2 ; exit 1 ; }
-find "$dir" -mindepth 1 -maxdepth 1 -type f -print \
-	| sort -r \
-	| tail -n "+$(( keep + 1 ))" \
-	| while read -r backup ; do rm -f -- "$backup" ; echo "removed $backup" ; done
+serviceDir="$sinkRoot/$serverName/$serviceName"
+[ -d "$serviceDir" ] || { echo "⛔ ERROR: no backups at $serviceDir" >&2 ; exit 1 ; }
+## by arrival, newest first: a client chooses the name, never the time
+ls -1t "$serviceDir" \
+	| tail -n "+$(( keepCount + 1 ))" \
+	| while IFS= read -r backupName ; do
+		[ -f "$serviceDir/$backupName" ] || continue
+		rm -f -- "$serviceDir/$backupName" ; echo "removed $serviceDir/$backupName"
+	done

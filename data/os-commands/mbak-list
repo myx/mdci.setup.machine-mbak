@@ -1,13 +1,24 @@
 #!/bin/sh
-## List backups in the mbak sink: by server, then service, then date.
+## List backups in the mbak sink: servers, a server's services, or a service's backups.
+## Runs as root through sudo. Partial uploads are not listed.
 set -e
-root="${MBAK_HOME:-/var/backups/mbak}"
-server="${1:-}"
-service="${2:-}"
-if [ -n "$server" ] && [ -n "$service" ] ; then
-	find "$root/$server/$service" -mindepth 1 -maxdepth 1 -type f -print 2>/dev/null | sed "s|^$root/||" | sort
-elif [ -n "$server" ] ; then
-	find "$root/$server" -mindepth 1 -maxdepth 1 -type d -print 2>/dev/null | sed "s|^$root/||" | sort
+PATH=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin ; export PATH
+[ -z "${LC_ALL:-}" ] || { LANG="$LC_ALL" ; export LANG ; unset LC_ALL ; } ; LC_COLLATE=C ; export LC_COLLATE
+
+sinkRoot="${MBAK_HOME:-/var/backups/mbak}"
+serverName="${1:-}"
+serviceName="${2:-}"
+for slotName in "$serverName" "$serviceName" ; do
+	case "$slotName" in
+		*[!A-Za-z0-9._-]*|.*) echo "⛔ ERROR: mbak-list: not a name: $slotName" >&2 ; exit 1 ;;
+	esac
+done
+if [ -n "$serverName" ] && [ -n "$serviceName" ] ; then
+	listDir="$sinkRoot/$serverName/$serviceName" listType=f
+elif [ -n "$serverName" ] ; then
+	listDir="$sinkRoot/$serverName" listType=d
 else
-	find "$root" -mindepth 1 -maxdepth 1 -type d -print 2>/dev/null | sed "s|^$root/||" | sort
+	listDir="$sinkRoot" listType=d
 fi
+[ -d "$listDir" ] || exit 0
+find "$listDir" -mindepth 1 -maxdepth 1 -type "$listType" ! -name '.*' -print | sed "s|^$sinkRoot/||" | sort

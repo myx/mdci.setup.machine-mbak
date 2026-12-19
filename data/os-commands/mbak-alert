@@ -1,0 +1,13 @@
+#!/bin/sh
+## Tell the alert channel about a backup problem.
+## Takes: $1 what is wrong, and SLACK_TOKEN and SLACK_ALERT from the monit settings.
+[ ! -r /usr/local/etc/.mdci-monit-env ] || . /usr/local/etc/.mdci-monit-env
+if [ -z "${SLACK_TOKEN:-}" ] || [ -z "${SLACK_ALERT:-}" ] ; then
+	echo "⚠️ mbak-alert: no alert channel is set, not sent: $1" >&2
+	exit 1
+fi
+## the token goes through stdin, so it is in no process list
+printf 'header = "Authorization: Bearer %s"\n' "$SLACK_TOKEN" \
+	| curl -sS --config - -H 'content-type: application/json' -o /dev/null \
+		--data-binary "{\"channel\":\"$SLACK_ALERT\",\"text\":\"mbak: $1 on $( hostname )\"}" \
+		https://slack.com/api/chat.postMessage

@@ -1,5 +1,21 @@
 #!/bin/sh
-## Install a backup client's public key with the write-only forced command.
+## Install a backup client's public key, bound to the one server it may write.
+## Takes: $1 the server name, $2 the public key line without options.
+## Runs as root through sudo, so both are checked before they are written.
 set -e
-key="${1:?public key}"
-myx.common lib/installAuthorizedKey "${MBAK_USER:-mbak}" "command=\"/usr/local/sbin/mbak-receive\",no-pty,no-port-forwarding,no-X11-forwarding $key"
+PATH=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin ; export PATH
+[ -z "${LC_ALL:-}" ] || { LANG="$LC_ALL" ; export LANG ; unset LC_ALL ; } ; LC_COLLATE=C ; export LC_COLLATE
+
+serverName="${1:?server}"
+publicKey="${2:?public key}"
+case "$serverName" in
+	*[!A-Za-z0-9._-]*|.*) echo "⛔ ERROR: mbak-authorize: not a server name: $serverName" >&2 ; exit 1 ;;
+esac
+case "$publicKey" in
+	*'
+'*) echo "⛔ ERROR: mbak-authorize: the key must be one line" >&2 ; exit 1 ;;
+	'ssh-'*' '*|'ecdsa-'*' '*|'sk-'*' '*) ;;
+	*) echo "⛔ ERROR: mbak-authorize: expected a public key, without options" >&2 ; exit 1 ;;
+esac
+
+myx.common lib/installAuthorizedKey "${MBAK_USER:-mbak}" "command=\"/usr/local/sbin/mbak-receive $serverName\",restrict $publicKey"

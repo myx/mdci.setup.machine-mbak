@@ -1,40 +1,36 @@
 # setup.machine-mbak
 
 The write-only backup sink. Backup clients post backups here and nothing else:
-they can neither list, read nor delete any backup. The admin logs in and lists
-and prunes backups.
+they can neither list, read, replace nor delete any backup. The admin logs in and
+lists and prunes backups. A host backs itself up with `setup.feature-mbak-backup`.
 
 ## Layout
 
-Backups land under `/var/backups/mbak/<server>/<service>/<timestamp>`.
+Backups land under `/var/backups/mbak/<server>/<service>/<name>`.
 
 - `server` — the machine that owns the backup (e.g. `node1`).
 - `service` — the service it backs up (e.g. `cockroach`).
-- `timestamp` — a sortable `YYYYmmdd-HHMMSS`, so newest-first is a plain sort.
+- `name` — starts with a sortable `YYYYmmdd-HHMMSS`, so newest-first is a plain sort.
 
 The whole path is a stream, so a backup may be as large as the sink's disk allows.
 
 ## Write-only receive
 
-The `mbak` account's `authorized_keys` forces `command="/usr/local/sbin/mbak-receive"`
-plus `no-pty,no-port-forwarding,no-X11-forwarding`, so every ssh login runs only
-that command. A backup client streams into its slot:
+Each client key is bound to one server:
+`command="/usr/local/sbin/mbak-receive <server>",restrict`. Every login runs only
+that command, and writes only under its own `<server>/`:
 
-- full file: `tar -c /srv/app | ssh mbak@host "server1/app/20261219-0217.tar"`
-- stream:    `pg_dump db | ssh mbak@host "server1/app/20261219-0217.dump"`
+- full file: `tar -c /srv/app | ssh mbak@host "node1/app/20261219-021700.tar"`
+- stream:    `pg_dump db | ssh mbak@host "node1/app/20261219-021700.dump"`
 
-`mbak-receive` writes the stream to `/var/backups/mbak/<slot>` with `cat >`, so it
-streams straight to disk and refuses path traversal. A client can only post into
-its own slot.
-
-## Client command
-
-`mbak-post <server> <service>` (run on the backed-up server) streams stdin into a
-timestamped slot: `tar -c /srv/app | mbak-post server1 app`.
+`mbak-receive` streams to a hidden partial file and links it into place. It
+refuses a name that exists, an empty stream, and any path but
+`<server>/<service>/<name>`. An interrupted stream can still be stored short, so a
+client spools its backup before sending.
 
 ## Admin commands
 
-- `mbak-authorize <public-key>` — install a client key with the forced command.
+- `mbak-authorize <server> <public-key>` — install a client key for that server.
 - `mbak-list [<server> [<service>]]` — list servers, then services, then dates.
 - `mbak-prune <server> <service> <keep>` — keep the newest `keep` backups.
 
