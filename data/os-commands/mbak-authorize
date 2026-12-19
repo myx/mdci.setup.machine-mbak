@@ -1,0 +1,5 @@
+#!/bin/sh
+## Install a backup client's public key with the write-only forced command.
+set -e
+key="${1:?public key}"
+myx.common lib/installAuthorizedKey "${MBAK_USER:-mbak}" "command=\"/usr/local/sbin/mbak-receive\",no-pty,no-port-forwarding,no-X11-forwarding $key"

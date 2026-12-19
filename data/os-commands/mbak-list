@@ -1,0 +1,13 @@
+#!/bin/sh
+## List backups in the mbak sink: by server, then service, then date.
+set -e
+root="${MBAK_HOME:-/var/backups/mbak}"
+server="${1:-}"
+service="${2:-}"
+if [ -n "$server" ] && [ -n "$service" ] ; then
+	find "$root/$server/$service" -mindepth 1 -maxdepth 1 -type f -print 2>/dev/null | sed "s|^$root/||" | sort
+elif [ -n "$server" ] ; then
+	find "$root/$server" -mindepth 1 -maxdepth 1 -type d -print 2>/dev/null | sed "s|^$root/||" | sort
+else
+	find "$root" -mindepth 1 -maxdepth 1 -type d -print 2>/dev/null | sed "s|^$root/||" | sort
+fi

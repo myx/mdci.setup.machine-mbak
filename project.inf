@@ -1,0 +1,21 @@
+Name: setup.machine-mbak
+Requires: \
+	standard/setup.machine-freebsd \
+	standard/setup.feature-myx.common \
+	standard/setup.feature-monit \
+
+Provides: \
+	standard/setup.machine-mbak \
+	\
+	image-install:context-variable:MBAK_USER:define:mbak \
+	image-install:context-variable:MBAK_HOME:define:/var/backups/mbak \
+	\
+	image-install:exec-update-before:host/install/common-mbak.0.install.txt \
+	\
+	image-prepare:sync-source-files:**:data/sudoers.d:sudoers.d \
+	image-prepare:sync-source-files:**:data/monit:monit \
+	image-prepare:sync-source-files:**:data/os-commands:os-commands \
+
+Keywords: \
+	mbak \
+	backup \

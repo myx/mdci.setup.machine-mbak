@@ -1,0 +1,16 @@
+#!/bin/sh
+## Retain the newest N backups for a server/service, remove the older ones.
+set -e
+root="${MBAK_HOME:-/var/backups/mbak}"
+server="${1:?server}"
+service="${2:?service}"
+keep="${3:?keep}"
+case "$keep" in
+	*[!0-9]*) echo "⛔ ERROR: mbak-prune: keep must be a non-negative number" >&2 ; exit 1 ;;
+esac
+dir="$root/$server/$service"
+[ -d "$dir" ] || { echo "⛔ ERROR: no backups at $dir" >&2 ; exit 1 ; }
+find "$dir" -mindepth 1 -maxdepth 1 -type f -print \
+	| sort -r \
+	| tail -n "+$(( keep + 1 ))" \
+	| while read -r backup ; do rm -f -- "$backup" ; echo "removed $backup" ; done

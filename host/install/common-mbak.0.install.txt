@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+
+## The write-only backup sink. The mbak account runs only the receive command
+## (see os-commands/mbak-receive), so a backup client posts a stream into its
+## slot and can neither list, read nor delete backups. The admin (root) lists
+## and prunes from the shell.
+
+myx.common lib/installUser "$MBAK_USER" "mbak write-only backup sink"
+mkdir -p "$MBAK_HOME"
+chown -R "$MBAK_USER:$MBAK_USER" "$MBAK_HOME"
+chmod 750 "$MBAK_HOME"

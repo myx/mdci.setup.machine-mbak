@@ -1,0 +1,11 @@
+#!/bin/sh
+## Post a backup stream to the write-only mbak sink. Client-side: run on the
+## backed-up server and pipe the backup on stdin — the stream goes straight to
+## the sink's disk, so the backup may be as large as the disk allows.
+set -e
+server="${1:?server}"
+service="${2:?service}"
+ext="${3:-}"
+mbakHost="${MBAK_HOST:?mbak host}"
+timestamp="$( date +%Y%m%d-%H%M%S )-$$${ext:+.$ext}"
+ssh "$mbakHost" "$server/$service/$timestamp"

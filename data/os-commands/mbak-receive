@@ -1,0 +1,17 @@
+#!/bin/sh
+## Write-only backup receive: the forced command for the mbak account. A backup
+## client may post a stream into its slot (the ssh command it asked for) and
+## nothing else — it can neither list, read nor delete backups.
+set -e
+slot="${SSH_ORIGINAL_COMMAND:-}"
+[ -n "$slot" ] || { echo "⛔ ERROR: mbak-receive: a backup path is required" >&2 ; exit 1 ; }
+case "/$slot" in
+	*'/../'*|*'/..') echo "⛔ ERROR: mbak-receive: path traversal refused" >&2 ; exit 1 ;;
+esac
+target="${MBAK_HOME:-/var/backups/mbak}/$slot"
+mkdir -p "$( dirname "$target" )"
+tmp="$( mktemp "$target.XXXXXX" )"
+trap 'rm -f -- "$tmp"' EXIT
+cat > "$tmp"
+mv -f "$tmp" "$target"
+trap - EXIT

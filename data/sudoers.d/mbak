@@ -1,0 +1,1 @@
+mdci ALL=(root) NOPASSWD: /usr/local/sbin/mbak-list, /usr/local/sbin/mbak-prune, /usr/local/sbin/mbak-authorize
