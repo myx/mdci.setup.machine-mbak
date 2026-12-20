@@ -33,5 +33,6 @@ client spools its backup before sending.
 - `mbak-authorize <server> <public-key>` — install a client key for that server.
 - `mbak-list [<server> [<service>]]` — list servers, then services, then dates.
 - `mbak-prune <server> <service> <keep>` — keep the newest `keep` backups.
+- `mbak-alert <message>` — send a backup problem to the configured Slack alert channel.
 
 `data/sudoers.d/mbak` lets `mdci` run the three admin commands as root.
